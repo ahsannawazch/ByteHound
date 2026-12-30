@@ -3,6 +3,8 @@
 #include "collector.h"
 #include "etw.h"
 
+#include <sddl.h>
+
 #include <string>
 
 namespace bh {
@@ -13,6 +15,7 @@ SERVICE_STATUS g_status{};
 HANDLE g_stopEvent = nullptr;
 HANDLE g_tickStop = nullptr;
 HANDLE g_tickThread = nullptr;
+HANDLE g_uiQuitEvent = nullptr;
 
 void ReportStatus(DWORD state, DWORD exitCode = NO_ERROR, DWORD waitHint = 0) {
     static DWORD checkpoint = 1;
@@ -57,14 +60,43 @@ DWORD WINAPI ServiceControlHandler(DWORD control, DWORD, LPVOID, LPVOID) {
 struct TickContext {
     Collector* collector = nullptr;
     HANDLE stop = nullptr;
+    HANDLE uiQuit = nullptr;
 };
 
 DWORD WINAPI TickThreadProc(LPVOID param) {
     auto* ctx = static_cast<TickContext*>(param);
-    while (WaitForSingleObject(ctx->stop, kTickIntervalMs) == WAIT_TIMEOUT) {
-        ctx->collector->OnTimer(NowFileTime());
+    HANDLE waits[2] = {ctx->stop, ctx->uiQuit};
+    const DWORD count = ctx->uiQuit ? 2 : 1;
+    while (true) {
+        const DWORD result = WaitForMultipleObjects(count, waits, FALSE, kTickIntervalMs);
+        if (result == WAIT_TIMEOUT) {
+            ctx->collector->OnTimer(NowFileTime());
+            continue;
+        }
+        if (result == WAIT_OBJECT_0 + 1) {
+            // An explicit "Quit ByteHound" from the user's tray/dashboard asks
+            // the collector to stop completely until Windows starts it again.
+            LogMessage(L"Collector stop requested from the ByteHound tray menu");
+            StopCollectorSession();
+        }
+        break;
     }
     return 0;
+}
+
+HANDLE CreateUiQuitEvent() {
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    SECURITY_ATTRIBUTES attributes{};
+    attributes.nLength = sizeof(attributes);
+    // SYSTEM and Administrators have full control; interactive authenticated
+    // users may only signal this event (EVENT_MODIFY_STATE = 0x0002).
+    if (ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            L"D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x0002;;;AU)", SDDL_REVISION_1, &descriptor, nullptr)) {
+        attributes.lpSecurityDescriptor = descriptor;
+    }
+    HANDLE event = CreateEventW(descriptor ? &attributes : nullptr, TRUE, FALSE, kCollectorQuitEvent);
+    if (descriptor) LocalFree(descriptor);
+    return event;
 }
 
 void WriteServiceStats(const CollectorStats& stats) {
@@ -89,22 +121,25 @@ VOID WINAPI ServiceMain(DWORD, LPWSTR*) {
 
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_tickStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_uiQuitEvent = CreateUiQuitEvent();
     CollectorOptions options;
     options.dataDir = DataDirectory();
     Collector collector(options);
     std::wstring error;
-    if (!g_stopEvent || !g_tickStop || !collector.Initialize(error)) {
+    if (!g_stopEvent || !g_tickStop || !g_uiQuitEvent || !collector.Initialize(error)) {
         LogMessage(L"Service startup failed: " + (error.empty() ? L"unable to create synchronization objects" : error));
         collector.Shutdown();
         if (g_tickStop) CloseHandle(g_tickStop);
+        if (g_uiQuitEvent) CloseHandle(g_uiQuitEvent);
         if (g_stopEvent) CloseHandle(g_stopEvent);
         g_tickStop = nullptr;
+        g_uiQuitEvent = nullptr;
         g_stopEvent = nullptr;
         ReportStatus(SERVICE_STOPPED, ERROR_SERVICE_SPECIFIC_ERROR);
         return;
     }
     LogMessage(L"ByteHound service starting");
-    TickContext tick{&collector, g_tickStop};
+    TickContext tick{&collector, g_tickStop, g_uiQuitEvent};
     g_tickThread = CreateThread(nullptr, 0, &TickThreadProc, &tick, 0, nullptr);
     ReportStatus(SERVICE_RUNNING);
     std::wstring etwError;
@@ -122,8 +157,10 @@ VOID WINAPI ServiceMain(DWORD, LPWSTR*) {
     collector.Shutdown();
     WriteServiceStats(collector.SnapshotStats());
     CloseHandle(g_tickStop);
+    CloseHandle(g_uiQuitEvent);
     CloseHandle(g_stopEvent);
     g_tickStop = nullptr;
+    g_uiQuitEvent = nullptr;
     g_stopEvent = nullptr;
     LogMessage(ok ? L"ByteHound service stopped" : L"ByteHound service stopped after a collector error");
     ReportStatus(SERVICE_STOPPED, ok ? NO_ERROR : ERROR_SERVICE_SPECIFIC_ERROR);

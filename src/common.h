@@ -22,6 +22,7 @@ constexpr wchar_t kServiceDisplayName[] = L"ByteHound Network Monitor";
 constexpr wchar_t kServiceDescription[] =
     L"Measures internet traffic per application and records lightweight daily usage journals for ByteHound.";
 constexpr wchar_t kEtwSessionName[] = L"ByteHound Kernel Network Trace";
+constexpr wchar_t kCollectorQuitEvent[] = L"Global\\ByteHound.StopCollector.v1";
 constexpr wchar_t kRunValueName[] = L"ByteHound";
 
 // A session ends after 15 minutes without a single counted internet byte.

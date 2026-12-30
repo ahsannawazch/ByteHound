@@ -1,0 +1,5 @@
+// Native ByteHound setup resources. Paths resolve relative to this file.
+1 ICON "../../assets/bytehound.ico"
+101 RCDATA "../../build/setup/payload.bin"
+102 RCDATA "../../README.md"
+1 24 "setup.manifest"

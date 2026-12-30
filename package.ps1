@@ -30,6 +30,9 @@ if (Test-Path -LiteralPath $stage) {
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 
 Copy-Item -LiteralPath $exe -Destination (Join-Path $stage 'ByteHound.exe')
+$setupExe = Join-Path $root 'build\ByteHoundSetup.exe'
+if (-not (Test-Path -LiteralPath $setupExe -PathType Leaf)) { throw "Native setup executable not found: $setupExe" }
+Copy-Item -LiteralPath $setupExe -Destination (Join-Path $stage "ByteHound-Setup-$Version.exe")
 foreach ($file in 'Install.ps1', 'Install.cmd', 'Uninstall.ps1', 'Uninstall.cmd') {
     Copy-Item -LiteralPath (Join-Path $root "installer\$file") -Destination (Join-Path $stage $file)
 }

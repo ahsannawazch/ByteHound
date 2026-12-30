@@ -57,6 +57,22 @@ try {
     $built = Get-Item -LiteralPath $exe
     Write-Host ("Built {0} ({1:N0} bytes)" -f $built.FullName, $built.Length)
 
+    # Native single-file setup/uninstaller with the application and README embedded.
+    $setupStage = Join-Path $build 'setup'
+    New-Item -ItemType Directory -Force -Path $setupStage | Out-Null
+    Copy-Item -LiteralPath $exe -Destination (Join-Path $setupStage 'payload.bin') -Force
+    $setupRc = Join-Path $root 'installer\native\setup.rc'
+    $setupRes = Join-Path $setupStage 'setup.res'
+    & $zig rc /fo $setupRes $setupRc
+    if ($LASTEXITCODE -ne 0) { throw 'Setup resource compilation failed.' }
+    $setupExe = Join-Path $build 'ByteHoundSetup.exe'
+    $setupSource = Join-Path $root 'installer\native\setup.cpp'
+    Write-Host 'Building ByteHoundSetup.exe ...'
+    & $zig @commonFlags @('-municode', '-s', '-Wl,--subsystem,windows', '-o', $setupExe, $setupSource, $setupRes) @('-lcomctl32', '-lole32', '-loleaut32', '-luuid', '-lshell32', '-ladvapi32', '-luser32', '-lgdi32')
+    if ($LASTEXITCODE -ne 0) { throw 'Setup build failed.' }
+    $setupBuilt = Get-Item -LiteralPath $setupExe
+    Write-Host ("Built {0} ({1:N0} bytes)" -f $setupBuilt.FullName, $setupBuilt.Length)
+
     if (-not $SkipTests) {
         $testExe = Join-Path $build 'ByteHoundTests.exe'
         $testSources = @(

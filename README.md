@@ -16,7 +16,7 @@ Built natively for Windows 10, ByteHound runs silently from boot, records intern
 
 ![ByteHound dashboard running on Windows 10](docs/bytehound-dashboard.png)
 
-*ByteHound running on Windows 10: the 14-day stacked usage graph, selected-day total, and the per-app breakdown for the active session.*
+*ByteHound running on Windows 10: native menu bar, 14-day stacked usage graph, selected-day total, and the per-app breakdown for the active session.*
 
 ---
 
@@ -107,7 +107,8 @@ The dashboard is a native dark window built around the question **“Where did m
 - **Stacked daily graph with 7D / 14D / 30D views.** Each bar is a day. Each coloured block inside it is one activity session. Hover for details; the selected day’s total appears in a callout above its column; the session open on the right is gently highlighted in the bar.
 - **Range intelligence:** total usage in the visible range, number of active days, and peak day—right inside the chart footer.
 - **Session list and app breakdown:** every session for the selected day is listed with time range and total. The selected session expands to show each application or service, its download and upload amounts, total, percentage of the session, and a relative bar.
-- **Tray-first design:** closing the dashboard hides it to the notification area; monitoring never stops. Right-click the tray icon to reopen the dashboard, open the data folder, or exit the tray UI. Exiting the tray does **not** stop the background collector.
+- **Native Windows menu bar:** use **File** for the data folder or **Quit ByteHound**, **View** for 7/14/30 days, Today, or Refresh, and **Help** for About. Keyboard shortcuts include `Ctrl+Q` to quit, `Ctrl+1/2/3` for ranges, `Home` for today, and `F5` to refresh.
+- **Closing is not quitting:** clicking the window’s **X** hides the dashboard to the notification area, exactly as intended, so monitoring continues. To stop everything—tray UI **and** the background collector—choose **File → Quit ByteHound** (`Ctrl+Q`) or **Quit ByteHound (stop monitoring)** from the tray menu and confirm. The tray also has **Close tray (keep monitoring)** if you only want to remove the icon while the collector keeps watching. A true Quit stops monitoring until ByteHound is started again or Windows restarts.
 
 The dashboard is opened only when you want it. Everything you need to catch a bandwidth thief is one double-click away.
 
@@ -125,7 +126,7 @@ A bandwidth monitor that eats your RAM is just another resource hog. ByteHound i
 | Dashboard while open and visible | Live-refreshing graphs | about 21–33 MB | about 16–20 MB | about 31 ms over 20 s |
 
 - **Resident cost:** roughly **16 MB working set and 4 MB private memory combined** for the hidden collector plus tray—with zero measurable CPU while idle in testing.
-- **On disk:** the final executable is **463,872 bytes (~453 KB)**. After monitoring hundreds of megabytes across several apps and sessions, the day’s journal was still only about **24 KB**.
+- **On disk:** the final application executable is **469,504 bytes (~459 KB)**; the single-file setup/uninstaller is **about 777 KB**. After monitoring hundreds of megabytes across several apps and sessions, the day’s journal was still only tens of kilobytes.
 - **Zero bundled runtime:** Windows system DLLs only. No Electron, .NET runtime, Java, Python, Node, or third-party database.
 - **No background UI cost:** Direct2D/DirectWrite objects are created only when you open the dashboard and released when you close it.
 
@@ -143,23 +144,26 @@ Measured on the Windows 10 test PC running the final build. Actual figures vary 
 
 ### Steps
 
-1. Download the latest release ZIP and extract the **whole** archive to a folder.
-2. Double-click **`Install.cmd`** and accept the UAC prompt.
-3. The installer:
-   - copies `ByteHound.exe` to `%ProgramFiles%\ByteHound`;
+1. Download **`ByteHound-Setup-1.0.0.exe`** from the latest release. It is one self-contained native setup file—no ZIP extraction or script launcher needed.
+2. Double-click it and accept the Windows UAC prompt.
+3. Click **Install** in the ByteHound Setup window. The installer:
+   - installs `ByteHound.exe`, the setup/uninstaller, and documentation to `%ProgramFiles%\ByteHound`;
    - registers `ByteHoundSvc` (**ByteHound Network Monitor**) with automatic startup and restart-on-failure recovery;
    - starts the service immediately, so background traffic is recorded even before sign-in;
    - registers the tray app to start at sign-in for the installing user;
-   - creates a **ByteHound** Start Menu shortcut and starts the tray icon now.
+   - creates a **ByteHound** Start Menu shortcut and starts the tray icon now;
+   - adds **ByteHound** to Windows Settings → Apps and Control Panel → Programs and Features for clean uninstalling.
 4. Open the dashboard from the tray icon or Start Menu. The first time you leave the PC idle, come back and look at the graph. The background hogs will be there.
 
 > **The ByteHound test:** install it, leave Windows alone for a day, then open the graph. If ByteHound exposes even one surprise gigabyte, it has paid for itself—even though it is free.
 
 ### Updating or repairing
 
-Run `Install.cmd` again. It stops the old service and tray, replaces the executable, re-applies all settings, and keeps your existing history. Your journals are never deleted by the installer.
+Run **`ByteHound-Setup-1.0.0.exe`** again (or launch the installed `ByteHoundSetup.exe`). It stops the old service and tray, replaces the executable, re-applies all settings and the uninstall entry, and keeps your existing history. Your journals are never deleted by the installer. The same setup executable serves as installer, repair tool, and uninstaller.
 
-### Installer options
+### Alternative: ZIP and PowerShell scripts
+
+The release ZIP also contains the same setup executable alongside the advanced scripted installer (`Install.cmd` / `Install.ps1`) and uninstaller scripts for automation. Those scripts support:
 
 | Option | Effect |
 | --- | --- |
@@ -187,17 +191,18 @@ The service is machine-wide. The tray auto-start entry and Start Menu shortcut b
 
 ## Uninstall
 
-Double-click **`Uninstall.cmd`** and accept the UAC prompt. It removes the tray auto-start entry, Start Menu shortcut, `ByteHoundSvc` service, and install folder. Nothing from ByteHound remains running.
+Open **Settings → Apps → Installed apps** (or **Control Panel → Programs and Features**), select **ByteHound**, and choose **Uninstall**. Accept the UAC prompt. The native uninstaller removes the tray auto-start entry, Start Menu shortcut, `ByteHoundSvc` service, Control Panel listing, and program files. Nothing from ByteHound remains running.
 
-**Your usage history is kept by default** under `%ProgramData%\ByteHound`, so reinstalling restores your records. To remove history and logs too:
+**Your usage history is kept by default** under `%ProgramData%\ByteHound`, so reinstalling restores your records. In the uninstall confirmation window, tick **“Also delete my usage history and logs”** if you want those permanently removed too. Unattended options are available from the installed setup executable:
 
 ```bat
-Uninstall.cmd -RemoveData
+"C:\Program Files\ByteHound\ByteHoundSetup.exe" --uninstall --quiet
+"C:\Program Files\ByteHound\ByteHoundSetup.exe" --uninstall --remove-data
 ```
 
-`-RemoveData` permanently deletes `%ProgramData%\ByteHound` (journals and logs). For custom installs, pass the same `-InstallDir`. `Uninstall.cmd` is idempotent and safe to rerun.
+The first keeps history; `--remove-data` permanently deletes `%ProgramData%\ByteHound` (journals and logs). Script-based installs made from the ZIP can alternatively run `Uninstall.cmd -RemoveData`. Uninstalling is safe to run again if parts are already gone.
 
-> Share only the release ZIP with friends. Never share your `%ProgramData%\ByteHound` folder unless you deliberately want to give away your usage history.
+> Share **`ByteHound-Setup-1.0.0.exe`** with friends—it is one file with everything needed. The ZIP remains available for scripted or offline installs. Never share your `%ProgramData%\ByteHound` folder unless you deliberately want to give away your usage history.
 
 ---
 
@@ -278,17 +283,3 @@ ByteHound is a precise practical ledger, not a billing-grade meter or packet sni
 - **Tags cover known names.** Background tagging is a curated readability layer, not a complete classification of every program on Earth. Any unlisted program is still recorded under its executable name.
 
 Free software can still be honest software. These limits are documented so every number ByteHound shows means exactly what it claims.
-
----
-
-## The bottom line
-
-You work hard for your data allowance. You should not have to guess which invisible Windows service, updater, or background app is spending it.
-
-**ByteHound gives you the names, the numbers, the timeline, and the proof—without slowing down your PC, without sending your data anywhere, and without charging you a cent.**
-
-[Get the latest release](../../releases/latest) · [Read the source](src) · [Report an issue](../../issues)
-
-**ByteHound 1.0.0** — *Hunt down every megabyte.*
-
-Provided as-is, free to use, with no warranty. Windows 10 x64.

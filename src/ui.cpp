@@ -39,6 +39,13 @@ constexpr UINT kTrayId = 1;
 constexpr UINT kCmdOpen = 0xE100;
 constexpr UINT kCmdOpenData = 0xE101;
 constexpr UINT kCmdExit = 0xE102;
+constexpr UINT kCmdCloseTray = 0xE103;
+constexpr UINT kCmdRange7 = 0xE110;
+constexpr UINT kCmdRange14 = 0xE111;
+constexpr UINT kCmdRange30 = 0xE112;
+constexpr UINT kCmdToday = 0xE113;
+constexpr UINT kCmdRefresh = 0xE114;
+constexpr UINT kCmdAbout = 0xE115;
 constexpr UINT kRefreshIntervalMs = 800;
 constexpr ULONGLONG kServiceQueryIntervalMs = 3500;
 
@@ -582,6 +589,10 @@ private:
     void ShowTrayMenu();
     void DispatchCommand(UINT command);
     void OpenDataFolder();
+    void CloseTrayKeepMonitoring();
+    void QuitByteHound();
+    void ShowAbout();
+    void SyncMenuChecks();
 
     void ShowDashboard();
     void HideDashboard();
@@ -658,6 +669,7 @@ private:
     HWND hwnd_ = nullptr;
     HICON icon_ = nullptr;
     HICON iconSmall_ = nullptr;
+    HMENU menu_ = nullptr;
     bool trayAdded_ = false;
     UINT taskbarCreatedMsg_ = 0;
     UINT dpi_ = 96;
@@ -2072,6 +2084,7 @@ void UiApp::ChangePage(uint32_t newEndDayKey) {
     RefreshData();
     if (selectedSessionId_ != 0) EnsureSelectedVisible();
     RecomputeHover();
+    SyncMenuChecks();
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
@@ -2360,7 +2373,8 @@ void UiApp::ShowTrayMenu() {
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kCmdOpenData, L"Open data folder");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kCmdExit, L"Exit tray");
+    AppendMenuW(menu, MF_STRING, kCmdCloseTray, L"Close tray (keep monitoring)");
+    AppendMenuW(menu, MF_STRING, kCmdExit, L"Quit ByteHound (stop monitoring)");
     SetMenuDefaultItem(menu, kCmdOpen, MF_BYCOMMAND);
     POINT pt{};
     GetCursorPos(&pt);
@@ -2380,12 +2394,82 @@ void UiApp::DispatchCommand(UINT command) {
         case kCmdOpenData:
             OpenDataFolder();
             break;
+        case kCmdCloseTray:
+            CloseTrayKeepMonitoring();
+            break;
         case kCmdExit:
-            if (hwnd_) DestroyWindow(hwnd_);
+            QuitByteHound();
+            break;
+        case kCmdRange7:
+            SetRangeDays(7);
+            break;
+        case kCmdRange14:
+            SetRangeDays(14);
+            break;
+        case kCmdRange30:
+            SetRangeDays(30);
+            break;
+        case kCmdToday:
+            GoToday();
+            break;
+        case kCmdRefresh:
+            RefreshData();
+            RefreshServiceState(true);
+            InvalidateRect(hwnd_, nullptr, FALSE);
+            break;
+        case kCmdAbout:
+            ShowAbout();
             break;
         default:
             break;
     }
+}
+
+void UiApp::SyncMenuChecks() {
+    if (!menu_) return;
+    const UINT id = rangeDays_ == 7 ? kCmdRange7 : (rangeDays_ == 30 ? kCmdRange30 : kCmdRange14);
+    CheckMenuRadioItem(menu_, kCmdRange7, kCmdRange30, id, MF_BYCOMMAND);
+}
+
+void UiApp::CloseTrayKeepMonitoring() {
+    if (!hwnd_) return;
+    RemoveTrayIcon();
+    DestroyWindow(hwnd_);
+}
+
+void UiApp::ShowAbout() {
+    const std::wstring text =
+        L"ByteHound 1.0.0\nHunt down every megabyte.\n\n"
+        L"Native Windows 10 internet usage tracker that shows which applications and Windows services are using your data.\n\n"
+        L"Collector: ByteHoundSvc\nData folder: " + DataDirectory() + L"\n\n"
+        L"Lightweight. Local-only. Free.";
+    MessageBoxW(hwnd_, text.c_str(), L"About ByteHound", MB_OK | MB_ICONINFORMATION);
+}
+
+void UiApp::QuitByteHound() {
+    if (!hwnd_) return;
+    const bool running = QueryCollectorRunning();
+    const wchar_t* message =
+        running ? L"Quit ByteHound and stop monitoring completely?\n\n"
+                  L"The dashboard and tray icon will close, and the background collector service will stop. "
+                  L"ByteHound will start again the next time Windows starts, or when you open it again.\n\n"
+                  L"Tip: clicking the window's X only hides it to the tray and keeps monitoring."
+                : L"Quit ByteHound?\n\nThe tray icon and dashboard will close. The collector service is not running.";
+    if (MessageBoxW(hwnd_, message, L"Quit ByteHound", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) return;
+    if (running) {
+        HANDLE quitEvent = OpenEventW(EVENT_MODIFY_STATE, FALSE, kCollectorQuitEvent);
+        if (quitEvent) {
+            SetEvent(quitEvent);
+            CloseHandle(quitEvent);
+            // Let the service finish flushing its journal and report STOPPED.
+            for (int i = 0; i < 30; ++i) {
+                Sleep(100);
+                if (!QueryCollectorRunning()) break;
+            }
+        }
+    }
+    RemoveTrayIcon();
+    DestroyWindow(hwnd_);
 }
 
 void UiApp::OpenDataFolder() {
@@ -2486,12 +2570,40 @@ bool UiApp::CreateMainWindow(HINSTANCE instance) {
         return false;
     }
 
+    // Native Windows menu bar. The window's X button still hides to tray;
+    // File > Quit ByteHound (Ctrl+Q) stops both the UI and the collector.
+    HMENU menuBar = CreateMenu();
+    HMENU fileMenu = CreatePopupMenu();
+    HMENU viewMenu = CreatePopupMenu();
+    HMENU helpMenu = CreatePopupMenu();
+    if (menuBar && fileMenu && viewMenu && helpMenu) {
+        AppendMenuW(fileMenu, MF_STRING, kCmdOpenData, L"Open &data folder");
+        AppendMenuW(fileMenu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(fileMenu, MF_STRING, kCmdExit, L"&Quit ByteHound\tCtrl+Q");
+        AppendMenuW(viewMenu, MF_STRING, kCmdRange7, L"7 days\tCtrl+1");
+        AppendMenuW(viewMenu, MF_STRING, kCmdRange14, L"14 days\tCtrl+2");
+        AppendMenuW(viewMenu, MF_STRING, kCmdRange30, L"30 days\tCtrl+3");
+        AppendMenuW(viewMenu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(viewMenu, MF_STRING, kCmdToday, L"&Today\tHome");
+        AppendMenuW(viewMenu, MF_STRING, kCmdRefresh, L"&Refresh now\tF5");
+        AppendMenuW(helpMenu, MF_STRING, kCmdAbout, L"&About ByteHound");
+        AppendMenuW(menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(fileMenu), L"&File");
+        AppendMenuW(menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(viewMenu), L"&View");
+        AppendMenuW(menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(helpMenu), L"&Help");
+        menu_ = menuBar;
+    } else {
+        if (menuBar) DestroyMenu(menuBar);
+        if (fileMenu) DestroyMenu(fileMenu);
+        if (viewMenu) DestroyMenu(viewMenu);
+        if (helpMenu) DestroyMenu(helpMenu);
+    }
+
     const DWORD style = WS_OVERLAPPEDWINDOW;
     const DWORD exStyle = WS_EX_APPWINDOW;
     const LONG desiredClientW = static_cast<LONG>(std::lround(kDefaultClientW * static_cast<double>(dpi) / 96.0));
     const LONG desiredClientH = static_cast<LONG>(std::lround(kDefaultClientH * static_cast<double>(dpi) / 96.0));
     RECT frame{0, 0, desiredClientW, desiredClientH};
-    AdjustWindowForDpi(frame, style, exStyle, dpi, FALSE);
+    AdjustWindowForDpi(frame, style, exStyle, dpi, TRUE);
     int outerW = frame.right - frame.left;
     int outerH = frame.bottom - frame.top;
     int workLeft = 0, workTop = 0, workW = GetSystemMetrics(SM_CXSCREEN), workH = GetSystemMetrics(SM_CYSCREEN);
@@ -2507,9 +2619,13 @@ bool UiApp::CreateMainWindow(HINSTANCE instance) {
     if (outerH > workH) outerH = workH;
     const int x = workLeft + (workW - outerW) / 2;
     const int y = workTop + (workH - outerH) / 2;
-    hwnd_ = CreateWindowExW(exStyle, kWindowClass, kAppName, style, x, y, outerW, outerH, nullptr, nullptr, instance_,
+    hwnd_ = CreateWindowExW(exStyle, kWindowClass, kAppName, style, x, y, outerW, outerH, nullptr, menu_, instance_,
                             this);
-    if (!hwnd_) return false;
+    if (!hwnd_) {
+        menu_ = nullptr;
+        return false;
+    }
+    SyncMenuChecks();
     dpi_ = WindowDpi(hwnd_, dpi);
     ApplyDarkTitleBar(hwnd_);
     return true;
@@ -2605,7 +2721,7 @@ LRESULT CALLBACK UiApp::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             const UINT dpi = WindowDpi(hwnd, app->dpi_);
             RECT r{0, 0, static_cast<LONG>(std::lround(kMinClientW * static_cast<double>(dpi) / 96.0)),
                    static_cast<LONG>(std::lround(kMinClientH * static_cast<double>(dpi) / 96.0))};
-            AdjustWindowForDpi(r, WS_OVERLAPPEDWINDOW, WS_EX_APPWINDOW, dpi, FALSE);
+            AdjustWindowForDpi(r, WS_OVERLAPPEDWINDOW, WS_EX_APPWINDOW, dpi, TRUE);
             LONG minW = r.right - r.left;
             LONG minH = r.bottom - r.top;
             MONITORINFO mi{};
@@ -2658,11 +2774,27 @@ LRESULT CALLBACK UiApp::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return 0;
         }
         case WM_KEYDOWN:
+            if (GetKeyState(VK_CONTROL) & 0x8000) {
+                if (wParam == 'Q') {
+                    app->QuitByteHound();
+                    return 0;
+                }
+                if (wParam == '1') { app->SetRangeDays(7); return 0; }
+                if (wParam == '2') { app->SetRangeDays(14); return 0; }
+                if (wParam == '3') { app->SetRangeDays(30); return 0; }
+            }
+            if (wParam == VK_F5) {
+                app->DispatchCommand(kCmdRefresh);
+                return 0;
+            }
             if (wParam == VK_LEFT || wParam == VK_RIGHT || wParam == VK_HOME) {
                 app->OnKeyDown(static_cast<UINT>(wParam));
                 return 0;
             }
             break;
+        case WM_INITMENUPOPUP:
+            app->SyncMenuChecks();
+            return 0;
         case WM_TIMER:
             if (wParam == kRefreshTimer) app->OnTimer();
             return 0;
@@ -2686,7 +2818,7 @@ LRESULT CALLBACK UiApp::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         }
         case WM_COMMAND: {
             const UINT command = static_cast<UINT>(LOWORD(wParam));
-            if (command == kCmdOpen || command == kCmdOpenData || command == kCmdExit) {
+            if (command >= 0xE100 && command < 0xE200) {
                 app->DispatchCommand(command);
                 return 0;
             }
@@ -2698,6 +2830,7 @@ LRESULT CALLBACK UiApp::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             app->RemoveTrayIcon();
             app->DestroyGraphicsAndData();
             app->hwnd_ = nullptr;
+            app->menu_ = nullptr;
             PostQuitMessage(0);
             return 0;
         case WM_NCDESTROY:
