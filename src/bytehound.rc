@@ -1,0 +1,5 @@
+// ByteHound application icon. Compile from the project root with:
+//   zig rc /fo build\bytehound.res src\bytehound.rc
+// or from src\ with:
+//   zig rc /fo ..\build\bytehound.res bytehound.rc
+1 ICON "../assets/bytehound.ico"

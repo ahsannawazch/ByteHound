@@ -1,0 +1,13 @@
+# Build output and release packages are generated, not source.
+/build/
+/dist/
+
+# Local dashboard captures may contain real usage history.
+/docs/dashboard.png
+
+# Editor, debugger and local diagnostic artifacts.
+/.vs/
+*.user
+*.pdb
+*.log
+*.tmp
