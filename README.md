@@ -14,6 +14,10 @@ Built natively for Windows 10, ByteHound runs silently from boot, records intern
 
 **Free to install and use. No account. No ads. No upsell. No catch.**
 
+![ByteHound dashboard running on Windows 10](docs/bytehound-dashboard.png)
+
+*ByteHound running on Windows 10: the 14-day stacked usage graph, selected-day total, and the per-app breakdown for the active session.*
+
 ---
 
 ## See what is really going on in the background
@@ -231,28 +235,7 @@ Journals use the BHG1 format: a small header followed by CRC32-protected records
 
 ---
 
-## How ByteHound counts
-
-### The data source
-
-`ByteHoundSvc` subscribes to Windows’ built-in **Microsoft-Windows-Kernel-Network** ETW provider and consumes TCP and UDP send/receive events for IPv4 and IPv6. For each event, the transport payload `size` reported by Windows is added to the sending or receiving process’s upload or download counter. A second, very low-volume **Microsoft-Windows-Kernel-Process** subscription records short-lived process names so fast-exiting downloaders still get attributed correctly.
-
-Traffic is grouped by executable image name, so multiple processes of the same executable share an entry. Process names are resolved from the process ID in the network event, **not** from whichever thread happened to be on the CPU when the packet arrived.
-
-### Internet traffic only: your LAN sharing does not inflate the bill
-
-A transfer is counted only when its remote endpoint is a public internet address. ByteHound deliberately excludes:
-
-- loopback (`127.0.0.0/8`, `::1`)
-- private RFC 1918 networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`)
-- IPv6 unique-local (`fc00::/7`), link-local, site-local, and multicast
-- carrier-grade NAT / shared address space (`100.64.0.0/10`) and other shared ranges
-- documentation and benchmarking ranges
-- IPv4-mapped and NAT64 forms of the above
-
-So copying a movie to a phone on your own Wi-Fi, sharing a folder with another PC at home, or running a localhost server does **not** count. ByteHound measures internet usage—the traffic that can actually consume your ISP allowance.
-
-### Seeing Windows Update, telemetry, Office, Edge, and other background consumers
+## Seeing Windows Update, telemetry, Office, Edge, and other background consumers
 
 Windows frequently runs background transfers inside shared host processes. ByteHound adds a readability tag after the real executable name for traffic it records:
 
@@ -277,18 +260,6 @@ Windows frequently runs background transfers inside shared host processes. ByteH
 
 > Background tags apply to traffic recorded by this build. Earlier records keep the labels they were written with. Programs without a known tag are still fully counted.
 
-### Privacy: your usage history is yours
-
-Everything ByteHound records stays on your PC.
-
-- It stores **application/service names, session timestamps, and upload/download byte counts** only.
-- It does **not** store packet contents, payload data, URLs, domains, remote destinations, or file names.
-- It makes **no network calls**, no telemetry uploads, no cloud sync, no ads, and no account.
-- The installer is local-only. The dashboard and tray do not call home.
-- Journals are plain local files you can inspect, back up, or delete.
-
-No subscription. No analytics. No “anonymous usage statistics.” The only thing ByteHound is watching is the traffic meter—not you.
-
 ---
 
 ## Accuracy and honest limits
@@ -307,64 +278,6 @@ ByteHound is a precise practical ledger, not a billing-grade meter or packet sni
 - **Tags cover known names.** Background tagging is a curated readability layer, not a complete classification of every program on Earth. Any unlisted program is still recorded under its executable name.
 
 Free software can still be honest software. These limits are documented so every number ByteHound shows means exactly what it claims.
-
----
-
-## Building from source
-
-Zig 0.13.0 is the only build-time dependency. Neither Zig nor any other runtime is needed to install and run ByteHound. Scripts are compatible with Windows PowerShell 5.1.
-
-The build script looks for Zig via the `ZIG` environment variable, a tools folder beside the repository, and `PATH`. From the repository root:
-
-```powershell
-.\build.ps1
-```
-
-This compiles `build\ByteHound.exe` and, unless `-SkipTests` is passed, builds and runs the native test executable. To assemble a distributable release ZIP (executable, installer scripts, README, checksums):
-
-```powershell
-.\package.ps1
-```
-
-The package is written under `dist\` as `ByteHound-1.0.0-win64.zip` with a `.sha256` file.
-
-### Validation performed on this build
-
-- `.\build.ps1` compiles the final executable and native test suite (`PASS`). Tests cover internet-vs-local IPv4/IPv6 filtering, per-app upload/download attribution, system traffic, the 15-minute idle boundary, midnight rollover, persistence, restart/session-ID continuation, torn-tail repair, corrupt-journal quarantine, process-start attribution with PID reuse, and background labels for Windows Update, Office Update, Edge Update, and Google Update.
-- An elevated live ETW probe was verified against a known HTTPS download; the expected `curl.exe` entry matched delivered payload plus protocol payload overhead.
-- The installed service recorded real traffic for multiple apps and background services. After several hours it had produced a valid journal with sessions and tagged entries including `svchost.exe [windows update]` and `svchost.exe [delivery optimization]`.
-- The elevated installer was run end-to-end: files copied, service registered and started, Run entry and Start Menu shortcut created, `ExitCode=0`. Reinstall preserved the journal.
-- The tray UI launched hidden and opened from a normal user session without a tray-registration failure being logged. The 1080×680 logical dashboard is DPI-aware, fits a 1366×768 display, and all three graph ranges were rendered and visually checked.
-
-### Project layout
-
-```text
-ByteHound\
-  README.md          This document
-  build.ps1          Builds the app and runs native tests
-  package.ps1        Builds and packages the release ZIP
-  src\               Native C++/Win32 sources: service, ETW collector, store, UI, tray, probe
-  assets\            Application icon sources and resources
-  tests\             Native test sources
-  installer\         Install.cmd, Install.ps1, Uninstall.cmd, Uninstall.ps1
-  build\             Generated build output (ByteHound.exe, test binaries)
-  dist\              Generated release packages
-```
-
-The release ZIP contains `ByteHound.exe`, `README.md`, the four installer/uninstaller scripts, and `SHA256SUMS.txt` in one folder. Install from that folder. For a development build, `Install.ps1` also finds `ByteHound.exe` in the repository’s `build\` folder.
-
----
-
-## Troubleshooting
-
-- **“ByteHound.exe was not found.”** Extract the complete release ZIP, or build from source first so `build\ByteHound.exe` exists.
-- **The service did not start.** The installer prints recent entries from `%ProgramData%\ByteHound\logs\collector.log` and exits non-zero. Review that log, then try `sc.exe start ByteHoundSvc` or rerun the installer.
-- **No tray icon after installing.** Check the notification-area overflow. You can open ByteHound from the Start Menu immediately; the tray icon returns at next sign-in. Check Task Manager > Startup or Settings > Apps > Startup if it never starts.
-- **A background download does not show a friendly tag.** It is still listed under its real executable. Send the executable name as a suggestion so it can be added to the readability table. ByteHound never discards untagged traffic.
-- **No new usage appears.** Confirm `ByteHoundSvc` is running. Traffic to LAN devices, localhost, private, link-local, multicast, or shared-address ranges is intentionally not counted.
-- **I use a VPN.** Expect the VPN process to own the encrypted traffic. ByteHound cannot see individual apps inside an encrypted tunnel.
-- **Install or uninstall will not proceed.** Close ByteHound tray/dashboard windows and tools holding the service open (such as `services.msc`), then retry. A restart clears a service stuck stopping.
-- **Windows SmartScreen warns about the app.** ByteHound is not code-signed, so Windows may say “unknown publisher.” Only run copies you received from someone you trust and verify the SHA-256 checksum in `SHA256SUMS.txt`.
 
 ---
 

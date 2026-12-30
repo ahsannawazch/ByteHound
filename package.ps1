@@ -34,11 +34,17 @@ foreach ($file in 'Install.ps1', 'Install.cmd', 'Uninstall.ps1', 'Uninstall.cmd'
     Copy-Item -LiteralPath (Join-Path $root "installer\$file") -Destination (Join-Path $stage $file)
 }
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination (Join-Path $stage 'README.md')
+$docsSource = Join-Path $root 'docs\bytehound-dashboard.png'
+if (Test-Path -LiteralPath $docsSource -PathType Leaf) {
+    $docsStage = Join-Path $stage 'docs'
+    New-Item -ItemType Directory -Force -Path $docsStage | Out-Null
+    Copy-Item -LiteralPath $docsSource -Destination (Join-Path $docsStage 'bytehound-dashboard.png')
+}
 
-$checksums = Get-ChildItem -LiteralPath $stage -File |
+$checksums = Get-ChildItem -LiteralPath $stage -Recurse -File |
     Where-Object { $_.Name -ne 'SHA256SUMS.txt' } |
-    Sort-Object Name |
-    ForEach-Object { '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
+    Sort-Object FullName |
+    ForEach-Object { '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.FullName.Substring($stage.Length + 1).Replace('\', '/') }
 Set-Content -LiteralPath (Join-Path $stage 'SHA256SUMS.txt') -Value $checksums -Encoding ASCII
 
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
