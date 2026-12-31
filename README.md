@@ -14,6 +14,12 @@ Built natively for Windows 10, ByteHound runs silently from boot, records intern
 
 **Free to install and use. No account. No ads. No upsell. No catch.**
 
+## Download ByteHound
+
+### [⬇ Download ByteHound-Setup-1.0.0.exe](https://github.com/ahsannawazch/ByteHound/releases/latest/download/ByteHound-Setup-1.0.0.exe)
+
+**One file. About 777 KB. Free.** Double-click the setup `.exe`, accept the Windows UAC prompt, click **Install**, and ByteHound starts watching your background bandwidth. No ZIP, no script launcher, no account, and no extra runtime.
+
 ![ByteHound dashboard running on Windows 10](docs/bytehound-dashboard.png)
 
 *ByteHound running on Windows 10: native menu bar, 14-day stacked usage graph, selected-day total, and the per-app breakdown for the active session.*
@@ -144,7 +150,7 @@ Measured on the Windows 10 test PC running the final build. Actual figures vary 
 
 ### Steps
 
-1. Download **`ByteHound-Setup-1.0.0.exe`** from the latest release. It is one self-contained native setup file—no ZIP extraction or script launcher needed.
+1. Download **[ByteHound-Setup-1.0.0.exe](https://github.com/ahsannawazch/ByteHound/releases/latest/download/ByteHound-Setup-1.0.0.exe)** from the link above or the latest release. It is one self-contained native setup file—no extraction or script launcher needed.
 2. Double-click it and accept the Windows UAC prompt.
 3. Click **Install** in the ByteHound Setup window. The installer:
    - installs `ByteHound.exe`, the setup/uninstaller, and documentation to `%ProgramFiles%\ByteHound`;
@@ -160,28 +166,6 @@ Measured on the Windows 10 test PC running the final build. Actual figures vary 
 ### Updating or repairing
 
 Run **`ByteHound-Setup-1.0.0.exe`** again (or launch the installed `ByteHoundSetup.exe`). It stops the old service and tray, replaces the executable, re-applies all settings and the uninstall entry, and keeps your existing history. Your journals are never deleted by the installer. The same setup executable serves as installer, repair tool, and uninstaller.
-
-### Alternative: ZIP and PowerShell scripts
-
-The release ZIP also contains the same setup executable alongside the advanced scripted installer (`Install.cmd` / `Install.ps1`) and uninstaller scripts for automation. Those scripts support:
-
-| Option | Effect |
-| --- | --- |
-| `-InstallDir "<path>"` | Install somewhere other than `%ProgramFiles%\ByteHound`. Must be an absolute local path ending in a folder named `ByteHound`. Pass the same folder to `Uninstall.cmd` later. |
-| `-NoLaunch` | Do not start the tray UI immediately after installing. The service still starts and tray auto-start is still registered. |
-| `-Quiet` | Suppress progress and the final summary. Errors still go to stderr and the exit code is non-zero on failure. |
-| `-NoElevate` | Skip UAC self-elevation when already running from an elevated PowerShell process. |
-
-```bat
-Install.cmd -NoLaunch -Quiet
-Install.cmd -InstallDir "D:\Apps\ByteHound"
-```
-
-PowerShell can also run the script directly:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1 -NoLaunch
-```
 
 ### Which account gets tray auto-start?
 
@@ -200,9 +184,9 @@ Open **Settings → Apps → Installed apps** (or **Control Panel → Programs a
 "C:\Program Files\ByteHound\ByteHoundSetup.exe" --uninstall --remove-data
 ```
 
-The first keeps history; `--remove-data` permanently deletes `%ProgramData%\ByteHound` (journals and logs). Script-based installs made from the ZIP can alternatively run `Uninstall.cmd -RemoveData`. Uninstalling is safe to run again if parts are already gone.
+The first keeps history; `--remove-data` permanently deletes `%ProgramData%\ByteHound` (journals and logs). Uninstalling is safe to run again if parts are already gone.
 
-> Share **`ByteHound-Setup-1.0.0.exe`** with friends—it is one file with everything needed. The ZIP remains available for scripted or offline installs. Never share your `%ProgramData%\ByteHound` folder unless you deliberately want to give away your usage history.
+> Share **[ByteHound-Setup-1.0.0.exe](https://github.com/ahsannawazch/ByteHound/releases/latest/download/ByteHound-Setup-1.0.0.exe)** with friends—it is one file with everything needed. Never share your `%ProgramData%\ByteHound` folder unless you deliberately want to give away your usage history.
 
 ---
 
