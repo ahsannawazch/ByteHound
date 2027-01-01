@@ -18,6 +18,10 @@ Built natively for Windows 10, ByteHound runs silently from boot, records intern
 
 ### [⬇ Download ByteHound-Setup-1.0.0.exe](https://github.com/ahsannawazch/ByteHound/releases/latest/download/ByteHound-Setup-1.0.0.exe)
 
+<a href="https://www.patreon.com/hydradm/join"><img src="https://img.shields.io/badge/❤_Support_ByteHound_on_Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white" alt="Support ByteHound on Patreon"></a>
+
+*ByteHound is free. If it helps you keep an eye on your data, you can [support its development on Patreon](https://www.patreon.com/hydradm/join).*
+
 **One file. About 777 KB. Free.** Double-click the setup `.exe`, accept the Windows UAC prompt, click **Install**, and ByteHound starts watching your background bandwidth. No ZIP, no script launcher, no account, and no extra runtime.
 
 ![ByteHound dashboard running on Windows 10](docs/bytehound-dashboard.png)
@@ -137,56 +141,6 @@ A bandwidth monitor that eats your RAM is just another resource hog. ByteHound i
 - **No background UI cost:** Direct2D/DirectWrite objects are created only when you open the dashboard and released when you close it.
 
 Measured on the Windows 10 test PC running the final build. Actual figures vary with DPI, system memory pressure, GPU state, and activity. Working set is not the same as private memory; both are reported here so you can judge for yourself.
-
----
-
-## Install in about a minute
-
-### Requirements
-
-- Windows 10 x64.
-- Administrator rights **once**, for installation. Accept the UAC prompt.
-- No other runtime or account.
-
-### Steps
-
-1. Download **[ByteHound-Setup-1.0.0.exe](https://github.com/ahsannawazch/ByteHound/releases/latest/download/ByteHound-Setup-1.0.0.exe)** from the link above or the latest release. It is one self-contained native setup file—no extraction or script launcher needed.
-2. Double-click it and accept the Windows UAC prompt.
-3. Click **Install** in the ByteHound Setup window. The installer:
-   - installs `ByteHound.exe`, the setup/uninstaller, and documentation to `%ProgramFiles%\ByteHound`;
-   - registers `ByteHoundSvc` (**ByteHound Network Monitor**) with automatic startup and restart-on-failure recovery;
-   - starts the service immediately, so background traffic is recorded even before sign-in;
-   - registers the tray app to start at sign-in for the installing user;
-   - creates a **ByteHound** Start Menu shortcut and starts the tray icon now;
-   - adds **ByteHound** to Windows Settings → Apps and Control Panel → Programs and Features for clean uninstalling.
-4. Open the dashboard from the tray icon or Start Menu. The first time you leave the PC idle, come back and look at the graph. The background hogs will be there.
-
-> **The ByteHound test:** install it, leave Windows alone for a day, then open the graph. If ByteHound exposes even one surprise gigabyte, it has paid for itself—even though it is free.
-
-### Updating or repairing
-
-Run **`ByteHound-Setup-1.0.0.exe`** again (or launch the installed `ByteHoundSetup.exe`). It stops the old service and tray, replaces the executable, re-applies all settings and the uninstall entry, and keeps your existing history. Your journals are never deleted by the installer. The same setup executable serves as installer, repair tool, and uninstaller.
-
-### Which account gets tray auto-start?
-
-The service is machine-wide. The tray auto-start entry and Start Menu shortcut belong to the account that runs the elevated installer. With normal UAC consent that is your account. Other Windows accounts are still covered by the service, but do not receive their own tray auto-start or shortcut from this installer.
-
----
-
-## Uninstall
-
-Open **Settings → Apps → Installed apps** (or **Control Panel → Programs and Features**), select **ByteHound**, and choose **Uninstall**. Accept the UAC prompt. The native uninstaller removes the tray auto-start entry, Start Menu shortcut, `ByteHoundSvc` service, Control Panel listing, and program files. Nothing from ByteHound remains running.
-
-**Your usage history is kept by default** under `%ProgramData%\ByteHound`, so reinstalling restores your records. In the uninstall confirmation window, tick **“Also delete my usage history and logs”** if you want those permanently removed too. Unattended options are available from the installed setup executable:
-
-```bat
-"C:\Program Files\ByteHound\ByteHoundSetup.exe" --uninstall --quiet
-"C:\Program Files\ByteHound\ByteHoundSetup.exe" --uninstall --remove-data
-```
-
-The first keeps history; `--remove-data` permanently deletes `%ProgramData%\ByteHound` (journals and logs). Uninstalling is safe to run again if parts are already gone.
-
-> Share **[ByteHound-Setup-1.0.0.exe](https://github.com/ahsannawazch/ByteHound/releases/latest/download/ByteHound-Setup-1.0.0.exe)** with friends—it is one file with everything needed. Never share your `%ProgramData%\ByteHound` folder unless you deliberately want to give away your usage history.
 
 ---
 
